@@ -196,23 +196,52 @@ static void go_up(void) {
     else strcpy(cwd, "/");
 }
 
+/* same look as the IDE's file list (Java Lab dark colours) */
+#define L_TEXT "\033[38;2;171;178;191;48;2;40;44;52m"
+#define L_DIR  "\033[38;2;97;175;239;48;2;40;44;52m"
+#define L_DIM  "\033[38;2;92;99;112;48;2;40;44;52m"
+#define L_SEL  "\033[38;2;255;255;255;48;2;75;82;99m"
+#define L_BAR  "\033[38;2;255;255;255;48;2;92;99;112m"
+#define L_SEP  "\033[38;2;171;178;191;48;2;92;99;112m"
+
+static void hint_row(int row, const char *const *items, int n, int cols) {
+    int w = 0;
+    for (int i = 0; i < n; i++) w += (int)strlen(items[i]) + (i ? 3 : 0);
+    int pad = w < cols ? (cols - w) / 2 : 0;
+    outf("\033[%d;1H" L_BAR "%*s", row, pad, "");
+    for (int i = 0; i < n; i++) {
+        if (i) out(L_SEP " | " L_BAR);
+        out(items[i]);
+    }
+    if (cols - pad - w > 0) outf("%*s", cols - pad - w, "");
+}
+
 static void draw_browser(int sel, int scroll, int rows) {
     diag_core1_what = "draw_browser";
-    out("\033[2J\033[H");
-    outf("\033[30;46m PicoJVM %-8s %-28.28s\033[0m\n", PJVM_VERSION, cwd);
+    int cols = plat_term_cols(), trows = plat_term_rows();
+    out(L_TEXT "\033[2J");
     for (int i = 0; i < rows; i++) {
         int k = scroll + i;
-        if (k >= n_entries) { out("\n"); continue; }
+        if (k >= n_entries) break;
         Entry *e = &entries[k];
-        if (k == sel) out("\033[7m");
-        if (e->dir) outf(" \033[93m%-44.44s\033[39m <DIR>  ", e->name);
-        else if (runnable(e->name)) outf(" \033[92m%-44.44s\033[39m %5luK ", e->name, (unsigned long)((e->size + 1023) / 1024));
-        else outf(" %-44.44s %5luK ", e->name, (unsigned long)((e->size + 1023) / 1024));
-        out("\033[0m\n");
+        bool s = k == sel;
+        outf("\033[%d;1H", i + 1);
+        char name[80];
+        snprintf(name, sizeof name, " %s%s", e->name, e->dir ? "/" : "");
+        int nw = cols - 8;
+        if (e->dir) outf("%s%-*.*s%8s", s ? L_SEL : L_DIR, nw, nw, name, "");
+        else outf("%s%-*.*s%s%5luK  ", s ? L_SEL : L_TEXT, nw, nw, name, s ? "" : L_DIM,
+                  (unsigned long)((e->size + 1023) / 1024));
     }
+    static const char *const h1[] = {"Enter: run", "Back: up", "A: all files", "R: rescan"};
+    static const char *const h2[] = {"F10 IDE"};
+    hint_row(trows - 2, h1, 4, cols);
+    hint_row(trows - 1, h2, 1, cols);
+    char st[64];
     int bat = plat_battery_percent();
-    outf("\033[30;47m Enter:run Bksp:up R:rescan \033[97;44mF10\033[30;47mIDE ");
-    if (bat >= 0) outf(" Bat%3d%%", bat);
+    if (bat >= 0) snprintf(st, sizeof st, "Bat %d%%", bat); else st[0] = 0;
+    int left = cols - (int)strlen(st) - 1;
+    outf("\033[%d;1H" L_BAR "%-*.*s%s ", trows, left, left, cwd, st);
     out("\033[0m");
 }
 
@@ -234,20 +263,20 @@ static void run_program(const char *path) {
         heap_init(o.heap_base, o.heap_size);
         void *j = jar_open(path);
         if (!j || !jar_main_class(j, main_class, sizeof main_class)) {
-            out("\033[2J\033[HNo Main-Class in the jar manifest.\nPress any key.");
+            out("\033[0m\033[2J\033[HNo Main-Class in the jar manifest.\nPress any key.");
             wait_key();
             return;
         }
         snprintf(cp, sizeof cp, "%s", path);
     } else {
         if (!classinfo_name_of_file(path, main_class, sizeof main_class)) {
-            out("\033[2J\033[HNot a valid class file.\nPress any key.");
+            out("\033[0m\033[2J\033[HNot a valid class file.\nPress any key.");
             wait_key();
             return;
         }
         classinfo_root_for(path, main_class, cp, sizeof cp);
     }
-    out("\033[2J\033[H\033[0m");
+    out("\033[0m\033[2J\033[H");
     o.classpath = cp;
     o.user_dir = user_dir;
     o.main_stack_slots = PJVM_MAIN_STACK_SLOTS;
@@ -273,7 +302,7 @@ static void launcher(void);
 static void ide_run(const char *dir, const char *main_class) {
     VMOptions o = {0};
     plat_memory_regions(&o.heap_base, &o.heap_size, &o.meta_base, &o.meta_size);
-    out("\033[2J\033[H\033[0m");
+    out("\033[0m\033[2J\033[H");
     o.classpath = dir;
     o.user_dir = dir;
     o.main_stack_slots = PJVM_MAIN_STACK_SLOTS;
@@ -318,7 +347,7 @@ static void core1_main(void) {
 /* the file browser / program launcher; returns to the IDE on F10 */
 static void launcher(void) {
     int sel = 0, scroll = 0;
-    const int rows = plat_term_rows() - 2;
+    const int rows = plat_term_rows() - 3;
     scan_dir();
     for (;;) {
         if (sel >= n_entries) sel = n_entries ? n_entries - 1 : 0;
