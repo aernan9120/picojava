@@ -58,15 +58,25 @@ void plat_gpio_write(int pin, int v) { gpio_put((uint)pin, v != 0); }
 int plat_gpio_read(int pin) { return gpio_get((uint)pin); }
 int plat_adc_read(int ch) {
     static bool inited;
+#if PICO_RP2350
     if (ch < 0 || ch > 7) return -1;
     if (!inited) { adc_init(); inited = true; }
     adc_gpio_init(40 + (uint)ch);   /* RP2350B: ADC0..7 on GPIO40..47 */
+#else
+    if (ch < 0 || ch > 3) return -1;
+    if (!inited) { adc_init(); inited = true; }
+    adc_gpio_init(26 + (uint)ch);   /* RP2040: ADC0..3 on GPIO26..29 */
+#endif
     adc_select_input((uint)ch);
     return adc_read();
 }
 
 size_t plat_psram_size(void) { return g_psram_size; }
+#if PICO_RP2350
 const char *plat_name(void) { return "PicoCalc (RP2350B)"; }
+#else
+const char *plat_name(void) { return "PicoCalc (RP2040)"; }
+#endif
 void plat_reset(void) {
     watchdog_reboot(0, 0, 0);
     for (;;) tight_loop_contents();

@@ -1097,15 +1097,15 @@ static bool setup_memory(void) {
     void *h, *m;
     size_t hs, ms;
     plat_memory_regions(&h, &hs, &m, &ms);
-    if (!h || hs < 160 * 1024) return false;
+    if (!h || hs < 96 * 1024) return false;
     uint8_t *b = h;
-    /* text buffer: up to 64KB on small heaps, more if there is room */
-    cap = hs >= 1024 * 1024 ? 256 * 1024 : 64 * 1024;
+    /* text buffer: 64KB normally, more if there is room, less on an RP2040 */
+    cap = hs >= 1024 * 1024 ? 256 * 1024 : hs >= 200 * 1024 ? 64 * 1024 : 24 * 1024;
     clip = (char *)b;                   /* first: survives a big compile */
     clip_cap = 4 * 1024;
     buf = clip + clip_cap;
     undo = (uint8_t *)buf + cap;
-    undo_cap = 6 * 1024;
+    undo_cap = hs >= 200 * 1024 ? 6 * 1024 : 2 * 1024;
     uint8_t *p = undo + undo_cap;
     scr = (Cell (*)[MAXCOLS])p;
     p += sizeof(Cell) * MAXCOLS * MAXROWS;

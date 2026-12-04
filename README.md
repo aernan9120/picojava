@@ -141,6 +141,20 @@ Make a jar: `jar cfe MyApp.jar MyApp -C out .`
 ClassLoaders, serialization, AWT/Swing, networking (Wi-Fi is not used), JNI,
 and `java.time`/`java.text`. `TreeMap.subMap`-style views return copies.
 
+## RP2040 (untested)
+
+There is also an **untested** build for a PicoCalc with an original Raspberry
+Pi Pico (RP2040): [`firmware/picojvm-rp2040.uf2`](firmware/picojvm-rp2040.uf2)
+(for uf2loader: `/pico1-apps` on the SD card). It has no PSRAM and only about
+120 KB of Java heap, so it is meant for small programs: the IDE works with a
+24 KB text buffer, and big projects (like `Torture`) will not fit. It has not
+been tried on real hardware yet. Build it with:
+
+```bash
+mkdir -p build-rp2040 && cd build-rp2040
+cmake .. -DPICO_SDK_PATH=~/pico-sdk -DPICO_BOARD=pico -DPICO_PLATFORM=rp2040 && make -j
+```
+
 ## Hardware notes
 
 | Function | Pins |

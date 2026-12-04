@@ -8,6 +8,7 @@
 #include "hardware/gpio.h"
 #include "hardware/clocks.h"
 #include "hardware/sync.h"
+#if PICO_RP2350
 #include "hardware/structs/qmi.h"
 #include "hardware/structs/xip_ctrl.h"
 
@@ -104,3 +105,7 @@ size_t __no_inline_not_in_flash_func(psram_init)(uint32_t cs_pin) {
     if (p[0] != 0xA5A55A5Au || p[1024] != 0x12345678u) return 0;
     return psram_size;
 }
+#else
+/* RP2040: no QMI PSRAM interface */
+size_t psram_init(uint32_t cs_pin) { (void)cs_pin; return 0; }
+#endif

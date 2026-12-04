@@ -109,6 +109,14 @@ pico_set_program_version(picojvm "0.9.6")
 
 pico_add_extra_outputs(picojvm)
 
+# RP2040 build (untested): cmake .. -DPICO_BOARD=pico -DPICO_PLATFORM=rp2040
+# also writes picojvm-rp2040.uf2
+if (PICO_PLATFORM STREQUAL "rp2040")
+    add_custom_command(TARGET picojvm POST_BUILD
+        COMMAND ${CMAKE_COMMAND} -E copy picojvm.uf2 picojvm-rp2040.uf2
+        WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR})
+endif()
+
 # ---- stand-alone LCD test firmware (diagnostics) ----
 add_executable(lcdtest src/platform/pico/lcdtest.c src/platform/pico/lcd.c src/platform/pico/diag.c src/platform/font_data.c)
 target_include_directories(lcdtest PRIVATE ${CMAKE_CURRENT_LIST_DIR}/src ${CMAKE_CURRENT_LIST_DIR}/src/platform)
