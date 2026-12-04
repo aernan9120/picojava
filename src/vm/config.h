@@ -1,7 +1,7 @@
 #ifndef PJVM_CONFIG_H
 #define PJVM_CONFIG_H
 
-#define PJVM_VERSION "0.9.5"
+#define PJVM_VERSION "0.9.6"
 
 #ifdef PJVM_PICO
   /* The interpreter runs from flash (through the 16KB XIP cache) to leave

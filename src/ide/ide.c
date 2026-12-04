@@ -1056,7 +1056,7 @@ static void help(void) {
         "F5 Save, build & run    F10 (Shift+F5) App launcher",
         "In the F1 file list: F2 new folder, F3 new class",
         "",
-        "Arrows move, Shift+arrows select",
+        "Arrows move, Ctrl+arrows select",
         "Home/End: line start/end, PgUp/PgDn: page",
         "Ctrl+C copy  Ctrl+X cut  Ctrl+V paste",
         "  (without a selection: the whole line)",
@@ -1168,6 +1168,8 @@ void ide_main(const IdeHooks *h) {
         int k = ev & 0xff;
         bool shift = (ev & KEV_SHIFT) != 0;
         bool ctrl = (ev & KEV_CTRL) != 0;
+        /* the PicoCalc keyboard swallows Shift+Left/Right, so Ctrl+arrows select */
+        if (ctrl && (k == PK_UP || k == PK_DOWN || k == PK_LEFT || k == PK_RIGHT)) { ctrl = false; shift = true; }
         msg[0] = 0;
         if (k != PK_UP && k != PK_DOWN && k != PK_PAGE_UP && k != PK_PAGE_DOWN) want_col = -1;
         bool movement = k == PK_UP || k == PK_DOWN || k == PK_LEFT || k == PK_RIGHT || k == PK_HOME ||

@@ -32,7 +32,7 @@ function keys; F9 lists them all (F6-F10 are Shift+F1-F5):
 | F9 | help |
 | F10 | app launcher |
 | arrows, Home, End, PgUp, PgDn | move the cursor (Home: first non-blank, then column 1) |
-| Shift+arrows | select |
+| Ctrl+arrows (Shift+arrows over USB) | select |
 | Ctrl+C / Ctrl+X / Ctrl+V | copy / cut / paste (no selection: the whole line) |
 | Ctrl+A | select all |
 | Tab | 4 spaces; Enter keeps the indentation (one level more after `{`) |
