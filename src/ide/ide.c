@@ -50,8 +50,8 @@ static const uint8_t AT_OP = A(C_CYAN, C_BG);              /* = + - * / < > ! & 
 static const uint8_t AT_ANNOT = A(C_YELLOW, C_BG);
 static const uint8_t AT_GUTTER = A(C_DGRAY, C_BG);
 static const uint8_t AT_GUTTER_CUR = A(C_GRAY, C_BG);
-static const uint8_t AT_BAR = A(C_BG, C_GRAY);
-static const uint8_t AT_BARKEY = A(C_WHITE, C_BLUE);
+static const uint8_t AT_BAR = A(C_WHITE, C_DGRAY);         /* key legend rows */
+static const uint8_t AT_BARSEP = A(C_GRAY, C_DGRAY);
 static const uint8_t AT_STATUS = A(C_WHITE, C_DGRAY);
 static const uint8_t AT_ERR = A(C_WHITE, C_RED);
 static const uint8_t AT_OK = A(C_BG, C_BGREEN);
@@ -451,28 +451,29 @@ static int state_at(uint32_t p) {
 
 /* ------------------------------------------------------------------ drawing */
 
-static void legend(int r, int first) {
-    static const char *const labels[2][5] = {
-        {"Open", "Save", "New", "Find", "Run"},
-        {"Line", "Build", "Undo", "Help", "Apps"},
-    };
+/* a centred hint row: items separated by " | " */
+static void hint_row(int r, const char *const *items, int n) {
     fill_row(r, AT_BAR);
-    int c = 0;
-    for (int i = 0; i < 5; i++) {
-        char k[4];
-        snprintf(k, sizeof k, "F%d", first + i);
-        puts_at(r, c, k, AT_BARKEY);
-        c += (int)strlen(k);
-        puts_at(r, c, labels[first == 1 ? 0 : 1][i], AT_BAR);
-        c += (int)strlen(labels[first == 1 ? 0 : 1][i]) + 1;
+    int w = 0;
+    for (int i = 0; i < n; i++) w += (int)strlen(items[i]) + (i ? 3 : 0);
+    int c = w < COLS ? (COLS - w) / 2 : 0;
+    for (int i = 0; i < n; i++) {
+        if (i) { puts_at(r, c, " | ", AT_BARSEP); c += 3; }
+        puts_at(r, c, items[i], AT_BAR);
+        c += (int)strlen(items[i]);
     }
+}
+
+/* the F-key row (the rest are listed in help, F9) */
+static void legend(int r) {
+    static const char *const keys[] = {"F1 Open", "F2 Save", "F3 New", "F9 Help", "F5 Run"};
+    hint_row(r, keys, 5);
 }
 
 static const char *base_name(const char *p) { const char *s = strrchr(p, '/'); return s ? s + 1 : p; }
 
 static void draw(void) {
-    legend(0, 1);
-    legend(ROWS - 2, 6);
+    legend(ROWS - 2);
     /* keep the cursor visible */
     uint32_t cls = line_start(cur);
     if (cls < top) top = cls;
@@ -495,7 +496,7 @@ static void draw(void) {
     static uint8_t *attrs;
     if (!attrs) attrs = line_attrs;
     for (int r = 0; r < TROWS; r++) {
-        int row = r + 1;
+        int row = r;
         fill_row(row, AT_TEXT);
         if (p > tlen() || (r > 0 && p == tlen() && (tlen() == 0 || at_(tlen() - 1) != '\n'))) {
             put(row, 0, '~', AT_GUTTER);
@@ -602,6 +603,34 @@ static int ask(const char *q) {
 
 /* ------------------------------------------------------------------ files */
 
+/* the last file (and cursor) is kept in /java/.ide_last for the next boot */
+#define LAST_FILE "/java/.ide_last"
+static void remember_file(void) {
+    if (!path[0]) return;
+    char b[300];
+    int n = snprintf(b, sizeof b, "%s\n%u\n", path, (unsigned)cur);
+    int h = plat_fs_open(LAST_FILE, PF_WRITE | PF_CREATE | PF_TRUNC);
+    if (h < 0) return;
+    plat_fs_write(h, b, (uint32_t)n);
+    plat_fs_close(h);
+}
+
+static bool recall_file(char *p, size_t n, uint32_t *at) {
+    char b[300];
+    int h = plat_fs_open(LAST_FILE, PF_READ);
+    if (h < 0) return false;
+    int32_t r = plat_fs_read(h, b, sizeof b - 1);
+    plat_fs_close(h);
+    if (r <= 0) return false;
+    b[r] = 0;
+    char *nl = strchr(b, '\n');
+    if (!nl || nl == b) return false;
+    *nl = 0;
+    snprintf(p, n, "%s", b);
+    *at = (uint32_t)strtoul(nl + 1, NULL, 10);
+    return true;
+}
+
 static bool load_file(const char *p) {
     int h = plat_fs_open(p, PF_READ);
     if (h < 0) { set_msg(AT_ERR, "Cannot open %s", base_name(p)); return false; }
@@ -635,6 +664,7 @@ static bool load_file(const char *p) {
     undo_len = 0;
     modified = false;
     move_gap(0);
+    remember_file();
     return true;
 }
 
@@ -647,6 +677,7 @@ static bool save_file(void) {
     if (!ok) { set_msg(AT_ERR, "Write error (card full?)"); return false; }
     modified = false;
     set_msg(AT_OK, "Saved %s (%u bytes)", base_name(path), (unsigned)tlen());
+    remember_file();
     return true;
 }
 
@@ -688,6 +719,55 @@ static void new_template(const char *cls) {
     modified = true;
 }
 
+static bool java_ident(const char *n) {
+    if (!*n || (*n >= '0' && *n <= '9')) return false;
+    for (; *n; n++)
+        if (!(*n == '_' || *n == '$' || (*n >= 'a' && *n <= 'z') || (*n >= 'A' && *n <= 'Z') || (*n >= '0' && *n <= '9')))
+            return false;
+    return true;
+}
+
+/* create every missing folder of an absolute path ("/java/games") */
+static bool make_dirs(const char *d) {
+    char t[256];
+    snprintf(t, sizeof t, "%s", d);
+    for (char *p = t + 1;; p++) {
+        if (*p == '/' || !*p) {
+            char c = *p;
+            *p = 0;
+            PlatDirEntry st;
+            if (plat_fs_stat(t, &st) != 0 && plat_fs_mkdir(t) != 0) return false;
+            if (plat_fs_stat(t, &st) != 0 || !st.is_dir) return false;
+            if (!c) return true;
+            *p = c;
+        }
+    }
+}
+
+/* "Name", "sub/Name" or "/abs/dir/Name" (".java" optional) relative to dir:
+ * creates the folders and a class from the template, or opens it if it exists */
+static void new_class_at(const char *dir, const char *spec) {
+    char full[256];
+    if (spec[0] == '/') snprintf(full, sizeof full, "%s", spec);
+    else snprintf(full, sizeof full, "%s/%s", strcmp(dir, "/") ? dir : "", spec);
+    size_t l = strlen(full);
+    if (l > 5 && !strcmp(full + l - 5, ".java")) full[l - 5] = 0;
+    char *sl = strrchr(full, '/');
+    const char *name = sl + 1;
+    if (!java_ident(name)) { set_msg(AT_ERR, "Not a valid class name: %s", name); return; }
+    char d[256];
+    snprintf(d, sizeof d, "%.*s", (int)(sl - full), full);
+    if (!d[0]) snprintf(d, sizeof d, "/");
+    if (strcmp(d, "/") && !make_dirs(d)) { set_msg(AT_ERR, "Cannot create folder %s", d); return; }
+    char np[256];
+    snprintf(np, sizeof np, "%s.java", full);
+    PlatDirEntry st;
+    if (plat_fs_stat(np, &st) == 0) { load_file(np); set_msg(AT_STATUS, "Opened existing %s.java", name); return; }
+    snprintf(path, sizeof path, "%s", np);
+    new_template(name);
+    if (save_file()) set_msg(AT_OK, "Created %s", np);
+}
+
 /* ------------------------------------------------------------------ file picker */
 
 typedef struct { char name[64]; bool dir; } PEnt;
@@ -698,8 +778,9 @@ static int pent_cmp(const void *a, const void *b) {
     return strcasecmp(x->name, y->name);
 }
 
-/* pick a .java file; returns true and fills out */
-static bool pick_file(char *out, size_t n) {
+/* pick a .java file: returns 1 and fills out; 2 if a new class was created
+ * (already loaded); 0 on cancel. F2 makes a folder, F3 a class. */
+static int pick_file(char *out, size_t n) {
     char dir[256];
     if (path[0]) dir_of(path, dir, sizeof dir);
     else {
@@ -732,28 +813,45 @@ static bool pick_file(char *out, size_t n) {
             int rows = ROWS - 3;
             if (sel_i < scroll) scroll = sel_i;
             if (sel_i >= scroll + rows) scroll = sel_i - rows + 1;
-            fill_row(0, AT_BAR);
-            puts_at(0, 0, " Open: ", AT_BARKEY);
-            puts_at(0, 8, dir, AT_BAR);
             for (int r = 0; r < rows; r++) {
                 int i = scroll + r;
-                fill_row(r + 1, AT_TEXT);
+                fill_row(r, AT_TEXT);
                 if (i >= ne) continue;
                 uint8_t at = i == sel_i ? A(C_WHITE, C_SELBG) : (ents[i].dir ? A(C_BBLUE, C_BG) : AT_TEXT);
-                if (i == sel_i) for (int c = 0; c < COLS; c++) put(r + 1, c, ' ', at);
+                if (i == sel_i) for (int c = 0; c < COLS; c++) put(r, c, ' ', at);
                 char b[80];
                 snprintf(b, sizeof b, " %s%s", ents[i].name, ents[i].dir ? "/" : "");
-                puts_at(r + 1, 0, b, at);
+                puts_at(r, 0, b, at);
             }
-            fill_row(ROWS - 2, AT_BAR);
+            static const char *const h1[] = {"Enter: open", "Back: up", "Esc: cancel"};
+            static const char *const h2[] = {"F2: new folder", "F3: new class"};
+            hint_row(ROWS - 3, h1, 3);
+            hint_row(ROWS - 2, h2, 2);
             fill_row(ROWS - 1, AT_STATUS);
-            puts_at(ROWS - 2, 0, " Enter:open  Bksp:up  Esc:cancel", AT_BAR);
-            if (!ne) puts_at(ROWS - 1, 0, " (no .java files here)", AT_STATUS);
-            cur_row = sel_i - scroll + 1;
+            puts_at(ROWS - 1, 0, dir, AT_STATUS);
+            if (ne <= (strcmp(dir, "/") ? 1 : 0)) puts_at(ROWS - 1, COLS - 15, "no .java files", AT_STATUS);
+            cur_row = sel_i - scroll;
             cur_col = 0;
             present();
             int k = get_key() & 0xff;
-            if (k == PK_ESC) return false;
+            if (k == PK_ESC) return 0;
+            if (k == F(2)) {
+                char nm[64] = "";
+                if (!prompt("New folder name: ", nm, sizeof nm) || !nm[0]) continue;
+                if (strchr(nm, '/') || nm[0] == '.') continue;
+                char nd[256];
+                snprintf(nd, sizeof nd, "%s%s%s", dir, strcmp(dir, "/") ? "/" : "", nm);
+                if (!make_dirs(nd)) { fill_row(ROWS - 1, AT_ERR); puts_at(ROWS - 1, 0, "Cannot create that folder", AT_ERR); present(); get_key(); continue; }
+                snprintf(dir, sizeof dir, "%s", nd);      /* go into it */
+                sel_i = scroll = 0;
+                break;
+            }
+            if (k == F(3)) {
+                char nm[64] = "";
+                if (!prompt("New class name: ", nm, sizeof nm) || !nm[0]) continue;
+                new_class_at(dir, nm);
+                return 2;
+            }
             if (k == PK_UP && sel_i > 0) sel_i--;
             else if (k == PK_DOWN && sel_i + 1 < ne) sel_i++;
             else if (k == PK_PAGE_UP) sel_i = sel_i > rows ? sel_i - rows : 0;
@@ -777,7 +875,7 @@ static bool pick_file(char *out, size_t n) {
                     break;
                 }
                 snprintf(out, n, "%s%s%s", dir, strcmp(dir, "/") ? "/" : "", pe->name);
-                return true;
+                return 1;
             }
         }
     }
@@ -956,6 +1054,7 @@ static void help(void) {
         "F3 New file             F8 (Shift+F3) Undo",
         "F4 Find (again: F4)     F9 (Shift+F4) This help",
         "F5 Save, build & run    F10 (Shift+F5) App launcher",
+        "In the F1 file list: F2 new folder, F3 new class",
         "",
         "Arrows move, Shift+arrows select",
         "Home/End: line start/end, PgUp/PgDn: page",
@@ -1021,22 +1120,29 @@ static bool setup_memory(void) {
     return true;
 }
 
+/* boot: reopen the last file; without one, show the file list */
 static bool open_initial(void) {
     if (path[0] && load_file(path)) return true;
-    /* first start: create /java/Main.java if there is nothing to edit */
     PlatDirEntry st;
     if (plat_fs_stat("/java", &st) != 0) plat_fs_mkdir("/java");
-    if (plat_fs_stat("/java/Main.java", &st) == 0) return load_file("/java/Main.java");
-    snprintf(path, sizeof path, "/java/Main.java");
-    new_template("Main");
-    return true;
+    char lp[256];
+    uint32_t at = 0;
+    if (recall_file(lp, sizeof lp, &at) && plat_fs_stat(lp, &st) == 0 && load_file(lp)) {
+        cur = at <= tlen() ? at : 0;
+        return true;
+    }
+    path[0] = 0;
+    char np[256];
+    invalidate();
+    if (pick_file(np, sizeof np) == 1) return load_file(np);
+    return path[0] != 0;            /* F3 in the list created a class */
 }
 
 void ide_main(const IdeHooks *h) {
     hooks = h;
     COLS = plat_term_cols() < MAXCOLS ? plat_term_cols() : MAXCOLS;
     ROWS = plat_term_rows() < MAXROWS ? plat_term_rows() : MAXROWS;
-    TROWS = ROWS - 3;
+    TROWS = ROWS - 2;
     TCOLS = COLS - GUTTER;
     if (!setup_memory()) {
         oputs("Not enough memory for the editor.\n");
@@ -1054,7 +1160,8 @@ void ide_main(const IdeHooks *h) {
     if (had) { cur = keep_cur <= tlen() ? keep_cur : 0; top = keep_top <= tlen() ? line_start(keep_top) : 0; }
     invalidate();
     msg[0] = 0;
-    if (!had) set_msg(AT_STATUS, "F9 = help   Shift+F5 = app launcher");
+    if (!had && !path[0]) set_msg(AT_STATUS, "F1 = open a file   F3 = new class   F9 = help");
+    else if (!had) set_msg(AT_STATUS, "F9 = help   Shift+F5 = app launcher");
     for (;;) {
         draw();
         int ev = get_key();
@@ -1124,26 +1231,18 @@ void ide_main(const IdeHooks *h) {
         case F(1): {
             if (!confirm_discard()) break;
             char np[256];
-            if (pick_file(np, sizeof np)) load_file(np);
+            if (pick_file(np, sizeof np) == 1) load_file(np);
             invalidate();
             break;
         }
         case F(2): save_or_ask(); break;
         case F(3): {
             if (!confirm_discard()) break;
-            char name[64] = "";
-            if (!prompt("New class name: ", name, sizeof name) || !name[0]) break;
-            char *dot = strstr(name, ".java");
-            if (dot) *dot = 0;
+            char name[128] = "";
+            if (!prompt("New class (Name or folder/Name): ", name, sizeof name) || !name[0]) break;
             char dir[256];
             if (path[0]) dir_of(path, dir, sizeof dir); else snprintf(dir, sizeof dir, "/java");
-            char np[256];
-            snprintf(np, sizeof np, "%s/%s.java", strcmp(dir, "/") ? dir : "", name);
-            PlatDirEntry st;
-            if (plat_fs_stat(np, &st) == 0) { load_file(np); set_msg(AT_STATUS, "Opened existing %s.java", name); break; }
-            snprintf(path, sizeof path, "%s", np);
-            new_template(name);
-            save_file();
+            new_class_at(dir, name);
             break;
         }
         case F(4):

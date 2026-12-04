@@ -16,14 +16,14 @@ writes to flash.
 
 ## The IDE
 
-Write Java on the PicoCalc and run it. The top and bottom bars always show
-the function keys (F6-F10 are Shift+F1-F5):
+Write Java on the PicoCalc and run it. The bar at the bottom shows the main
+function keys; F9 lists them all (F6-F10 are Shift+F1-F5):
 
 | Key | Action |
 |---|---|
-| F1 | open a `.java` file (browse folders) |
+| F1 | open a `.java` file (browse folders; in the browser F2 makes a new folder and F3 a new class there) |
 | F2 / Ctrl+S | save |
-| F3 | new class (creates `Name.java` with a `main` method) |
+| F3 | new class: `Name` creates `Name.java` with a `main` method next to the open file; `folder/Name` also creates the folder |
 | F4 / Ctrl+F | find (F4 again: next match) |
 | **F5** / Ctrl+R | **save, compile and run** |
 | F6 / Ctrl+G | go to line |
