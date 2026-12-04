@@ -1,0 +1,7 @@
+{
+	"InstallScripts" : 
+	[
+		"/home/aernan/picocalc-java/build-pico-minimal/_deps/picotool-build/enc_bootloader/cmake_install.cmake"
+	],
+	"Parallel" : false
+}

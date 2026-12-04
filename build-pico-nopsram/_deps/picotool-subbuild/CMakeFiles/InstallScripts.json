@@ -1,0 +1,7 @@
+{
+	"InstallScripts" : 
+	[
+		"/home/aernan/picocalc-java/build-pico-nopsram/_deps/picotool-subbuild/cmake_install.cmake"
+	],
+	"Parallel" : false
+}

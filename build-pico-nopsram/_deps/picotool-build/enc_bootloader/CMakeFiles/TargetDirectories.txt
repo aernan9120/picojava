@@ -1,0 +1,2 @@
+/home/aernan/picocalc-java/build-pico-nopsram/_deps/picotool-build/enc_bootloader/CMakeFiles/edit_cache.dir
+/home/aernan/picocalc-java/build-pico-nopsram/_deps/picotool-build/enc_bootloader/CMakeFiles/rebuild_cache.dir

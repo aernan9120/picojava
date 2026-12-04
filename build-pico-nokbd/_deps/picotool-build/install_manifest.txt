@@ -1,0 +1,6 @@
+/home/aernan/picocalc-java/build-pico-nokbd/_deps/picotool/picotool
+/home/aernan/picocalc-java/build-pico-nokbd/_deps/picotool/picotoolTargets.cmake
+/home/aernan/picocalc-java/build-pico-nokbd/_deps/picotool/picotoolTargets-release.cmake
+/home/aernan/picocalc-java/build-pico-nokbd/_deps/picotool/picotoolConfig.cmake
+/home/aernan/picocalc-java/build-pico-nokbd/_deps/picotool/picotoolConfigVersion.cmake
+/home/aernan/picocalc-java/build-pico-nokbd/_deps/picotool/enc_bootloader.elf

@@ -1,0 +1,164 @@
+#!/usr/bin/env python3
+"""Pack compiled runtime classes into a C source file (rt_image.c).
+
+Image format (little endian):
+  "PJRT" u32 count
+  count * { u32 name_off, u32 name_len, u32 data_off, u32 data_len, u32 cpoff_off, u32 cpslot_off }   sorted by name
+  names..., class data..., constant pool offset tables (u32 per cp entry),
+  constant pool slot tables (u16 per cp entry; [0] = number of slots)
+
+Usage: mkrt.py CLASSES_DIR OUT.c [OUT.jar]
+"""
+import os
+import struct
+import sys
+import zipfile
+
+
+def cp_offsets(d):
+    """Offsets of each constant pool entry's tag byte (index 0 unused)."""
+    count = struct.unpack(">H", d[8:10])[0]
+    offs = [0] * count
+    p = 10
+    i = 1
+    while i < count:
+        offs[i] = p
+        tag = d[p]
+        if tag == 1:
+            p += 3 + struct.unpack(">H", d[p + 1:p + 3])[0]
+        elif tag in (3, 4, 9, 10, 11, 12, 17, 18):
+            p += 5
+        elif tag in (5, 6):
+            p += 9
+            i += 1
+        elif tag in (7, 8, 16, 19, 20):
+            p += 3
+        elif tag == 15:
+            p += 4
+        else:
+            raise ValueError("bad cp tag %d" % tag)
+        i += 1
+    return offs
+
+
+CACHED_TAGS = (7, 8, 9, 10, 11, 18)
+
+
+def cp_slots(d, offs):
+    """Cache slot per cp entry (resolved entries only). slots[0] = slot count."""
+    count = len(offs)
+    slots = [0] * count
+    n = 0
+    i = 1
+    while i < count:
+        tag = d[offs[i]]
+        if tag in CACHED_TAGS:
+            n += 1
+            slots[i] = n
+        i += 2 if tag in (5, 6) else 1
+    slots[0] = n
+    return slots
+
+
+SYM_BUCKETS = 2048
+
+
+def fnv1a(b):
+    h = 2166136261
+    for c in b:
+        h = ((h ^ c) * 16777619) & 0xFFFFFFFF
+    return h
+
+
+def write_symbols(f, syms):
+    """Prebuilt symbol table in flash (layout must match struct Symbol in vm.h):
+    every UTF-8 constant of the runtime classes, pointing into rt_image."""
+    items = sorted(syms.items(), key=lambda kv: kv[1])
+    buckets = [[] for _ in range(SYM_BUCKETS)]
+    for i, (b, _) in enumerate(items):
+        buckets[fnv1a(b) & (SYM_BUCKETS - 1)].append(i)
+    nxt = [None] * len(items)
+    for chain in buckets:
+        for a, b in zip(chain, chain[1:]):
+            nxt[a] = b
+    f.write("\ntypedef struct RtSym { const char *str; uint16_t len; uint32_t hash; const struct RtSym *next; } RtSym;\n")
+    f.write("const RtSym rt_syms[%d] = {\n" % len(items))
+    for i, (b, off) in enumerate(items):
+        n = "&rt_syms[%d]" % nxt[i] if nxt[i] is not None else "0"
+        f.write("  {(const char *)rt_image + %d, %d, %du, %s},\n" % (off, len(b), fnv1a(b), n))
+    f.write("};\nconst uint32_t rt_sym_count = %d;\n" % len(items))
+    f.write("const uint32_t rt_sym_mask = %d;\n" % (SYM_BUCKETS - 1))
+    f.write("const RtSym *const rt_sym_buckets[%d] = {\n" % SYM_BUCKETS)
+    for i in range(0, SYM_BUCKETS, 8):
+        f.write("  " + ",".join("&rt_syms[%d]" % buckets[j][0] if buckets[j] else "0" for j in range(i, i + 8)) + ",\n")
+    f.write("};\n")
+
+
+def main():
+    classes_dir, out_c = sys.argv[1], sys.argv[2]
+    out_jar = sys.argv[3] if len(sys.argv) > 3 else None
+    entries = []
+    for root, _, files in os.walk(classes_dir):
+        for f in files:
+            if not f.endswith(".class"):
+                continue
+            full = os.path.join(root, f)
+            name = os.path.relpath(full, classes_dir)[:-6].replace(os.sep, "/")
+            with open(full, "rb") as fh:
+                entries.append((name.encode(), fh.read()))
+    entries.sort(key=lambda e: e[0])
+
+    header = 8 + 24 * len(entries)
+    names = b"".join(n for n, _ in entries)
+    blob_index = []
+    noff = header
+    doff = header + len(names)
+    doff = (doff + 3) & ~3
+    data = bytearray()
+    placed = []
+    syms = {}   # utf8 bytes -> image offset of its first copy
+    for n, d in entries:
+        data += b"\0" * ((-len(data)) % 4)
+        base = doff + len(data)
+        placed.append((noff, len(n), base, len(d)))
+        for o in cp_offsets(d)[1:]:
+            if o and d[o] == 1:
+                l = struct.unpack(">H", d[o + 1:o + 3])[0]
+                syms.setdefault(d[o + 3:o + 3 + l], base + o + 3)
+        data += d
+        noff += len(n)
+    # constant pool offset tables
+    for (no, nl, do, dl), (n, d) in zip(placed, entries):
+        data += b"\0" * ((-len(data)) % 4)
+        cpo = doff + len(data)
+        offs = cp_offsets(d)
+        data += struct.pack("<%dI" % len(offs), *offs)
+        cps = doff + len(data)
+        sl = cp_slots(d, offs)
+        data += struct.pack("<%dH" % len(sl), *sl)
+        blob_index.append((no, nl, do, dl, cpo, cps))
+    img = bytearray(b"PJRT" + struct.pack("<I", len(entries)))
+    for t in blob_index:
+        img += struct.pack("<IIIIII", *t)
+    img += names
+    img += b"\0" * ((-len(img)) % 4)
+    assert len(img) == doff
+    img += data
+
+    with open(out_c, "w") as f:
+        f.write("/* generated by tools/mkrt.py - do not edit */\n#include <stdint.h>\n\n")
+        f.write("__attribute__((aligned(4))) const uint8_t rt_image[] = {\n")
+        for i in range(0, len(img), 24):
+            f.write("  " + ",".join(str(b) for b in img[i:i + 24]) + ",\n")
+        f.write("};\nconst uint32_t rt_image_size = %d;\n" % len(img))
+        write_symbols(f, syms)
+    print(f"rt image: {len(entries)} classes, {len(img)} bytes")
+
+    if out_jar:
+        with zipfile.ZipFile(out_jar, "w", zipfile.ZIP_DEFLATED) as z:
+            for n, d in entries:
+                z.writestr(n.decode() + ".class", d)
+
+
+if __name__ == "__main__":
+    main()
