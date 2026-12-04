@@ -1056,7 +1056,7 @@ static void help(void) {
         "F5 Save, build & run    F10 (Shift+F5) App launcher",
         "In the F1 file list: F2 new folder, F3 new class",
         "",
-        "Arrows move, Shift+arrows select",
+        "Arrows move, Ctrl+arrows select",
         "Home/End: line start/end, PgUp/PgDn: page",
         "Ctrl+C copy  Ctrl+X cut  Ctrl+V paste",
         "  (without a selection: the whole line)",
@@ -1097,15 +1097,15 @@ static bool setup_memory(void) {
     void *h, *m;
     size_t hs, ms;
     plat_memory_regions(&h, &hs, &m, &ms);
-    if (!h || hs < 160 * 1024) return false;
+    if (!h || hs < 96 * 1024) return false;
     uint8_t *b = h;
-    /* text buffer: up to 64KB on small heaps, more if there is room */
-    cap = hs >= 1024 * 1024 ? 256 * 1024 : 64 * 1024;
+    /* text buffer: 64KB normally, more if there is room, less on an RP2040 */
+    cap = hs >= 1024 * 1024 ? 256 * 1024 : hs >= 200 * 1024 ? 64 * 1024 : 24 * 1024;
     clip = (char *)b;                   /* first: survives a big compile */
     clip_cap = 4 * 1024;
     buf = clip + clip_cap;
     undo = (uint8_t *)buf + cap;
-    undo_cap = 6 * 1024;
+    undo_cap = hs >= 200 * 1024 ? 6 * 1024 : 2 * 1024;
     uint8_t *p = undo + undo_cap;
     scr = (Cell (*)[MAXCOLS])p;
     p += sizeof(Cell) * MAXCOLS * MAXROWS;
@@ -1168,6 +1168,8 @@ void ide_main(const IdeHooks *h) {
         int k = ev & 0xff;
         bool shift = (ev & KEV_SHIFT) != 0;
         bool ctrl = (ev & KEV_CTRL) != 0;
+        /* the PicoCalc keyboard swallows Shift+Left/Right, so Ctrl+arrows select */
+        if (ctrl && (k == PK_UP || k == PK_DOWN || k == PK_LEFT || k == PK_RIGHT)) { ctrl = false; shift = true; }
         msg[0] = 0;
         if (k != PK_UP && k != PK_DOWN && k != PK_PAGE_UP && k != PK_PAGE_DOWN) want_col = -1;
         bool movement = k == PK_UP || k == PK_DOWN || k == PK_LEFT || k == PK_RIGHT || k == PK_HOME ||

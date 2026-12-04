@@ -270,7 +270,15 @@ void term_render(bool force) {
     uint64_t now = time_us_64();
     if (!force && now - last_render < 33000) return;
     if (term_gfx_mode && !force) return;
-    if (now - last_blink > 500000) {
+    if (cx != drawn_cx || cy != drawn_cy) {
+        /* the cursor moved: show it at once and restart the blink */
+        critical_section_enter_blocking(&lock);
+        if (drawn_cy >= 0 && drawn_cy < ROWS) dirty |= 1u << phys(drawn_cy);
+        dirty |= 1u << phys(cy);
+        critical_section_exit(&lock);
+        last_blink = now;
+        blink_on = true;
+    } else if (now - last_blink > 500000) {
         last_blink = now;
         blink_on = !blink_on;
         if (drawn_cy >= 0) dirty |= 1u << phys(drawn_cy);

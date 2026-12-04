@@ -39,5 +39,9 @@ cp tests/jc/multi/*.java "$OUT/java/multi/"
 
 mkdir -p "$OUT/pico2-apps"
 cp build-pico/picojvm.uf2 "$OUT/pico2-apps/" 2>/dev/null || true
+if [ -f build-rp2040/picojvm-rp2040.uf2 ]; then
+    mkdir -p "$OUT/pico1-apps"
+    cp build-rp2040/picojvm-rp2040.uf2 "$OUT/pico1-apps/"
+fi
 echo "SD card files in $OUT:"
 find "$OUT" -type f | sort

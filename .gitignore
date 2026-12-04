@@ -1,3 +1,4 @@
 build/
 build-pico/
 *.o
+build-rp2040/
