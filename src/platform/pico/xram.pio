@@ -1,0 +1,22 @@
+; SPI mode 0 master for the PicoCalc's PSRAM (APS6404-style, SPI mode).
+; Each transaction: one byte = number of bits to send - 1, one byte = number
+; of bits to receive, then the bytes to send. Received bits are pushed 8 at a
+; time. Chip select is driven by software around a transaction.
+;   out pin = SIO0 (MOSI), in pin = SIO1 (MISO), side-set = SCK
+
+.program xram_spi
+.side_set 1
+.wrap_target
+begin:
+    out x, 8            side 0
+    out y, 8            side 0
+writeloop:
+    out pins, 1         side 0
+    jmp x--, writeloop  side 1
+    jmp !y, begin       side 0
+    jmp y--, readloop   side 0
+readloop:
+    nop                 side 1 [1]   ; SCK high
+    in pins, 1          side 0       ; sample at the end of the high phase
+    jmp y--, readloop   side 0       ; (the input synchroniser delays the sample)
+.wrap

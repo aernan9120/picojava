@@ -57,6 +57,7 @@ add_executable(picojvm
     src/platform/pico/sdcard.c
     src/platform/pico/fs_fatfs.c
     src/platform/pico/psram.c
+    src/platform/pico/xram.c
     src/platform/pico/audio.c
     src/platform/pico/main_pico.c
     src/platform/pico/diag.c
@@ -66,6 +67,8 @@ add_executable(picojvm
     third_party/fatfs/ff.c
     third_party/fatfs/ffunicode.c
 )
+
+pico_generate_pio_header(picojvm ${CMAKE_CURRENT_LIST_DIR}/src/platform/pico/xram.pio)
 
 target_include_directories(picojvm PRIVATE
     ${CMAKE_CURRENT_LIST_DIR}/src
@@ -97,6 +100,7 @@ target_link_libraries(picojvm
     hardware_pwm
     hardware_adc
     hardware_dma
+    hardware_pio
     hardware_watchdog
     hardware_clocks
     hardware_vreg

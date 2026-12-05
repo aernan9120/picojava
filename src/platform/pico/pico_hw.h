@@ -79,6 +79,9 @@ void fs_unmount(void);
 
 /* ---- psram.c ---- */
 size_t psram_init(uint32_t cs_pin);
+/* ---- xram.c (PicoCalc PSRAM over PIO) ---- */
+size_t xram_init(void);
+int xram_wiring(void);
 #define PSRAM_BASE 0x11000000u
 
 /* ---- audio.c ---- */
