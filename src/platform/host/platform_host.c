@@ -316,5 +316,30 @@ void plat_memory_regions(void **heap, size_t *heap_size, void **meta, size_t *me
     *meta = m; *meta_size = ms;
 }
 size_t plat_psram_size(void) { return 0; }
+
+/* the PicoCalc's PIO PSRAM, emulated (8MB, allocated on first use;
+ * PJVM_XRAM_KB=0 makes it absent) */
+static uint8_t *xram;
+size_t plat_xram_size(void) {
+    const char *e = getenv("PJVM_XRAM_KB");
+    return e ? (size_t)atoi(e) * 1024 : 8u * 1024 * 1024;
+}
+static bool xram_ok(uint32_t addr, size_t n) {
+    size_t sz = plat_xram_size();
+    if (!sz || addr > sz || n > sz - addr) return false;
+    if (!xram) xram = calloc(1, sz);
+    return xram != NULL;
+}
+bool plat_xram_read(uint32_t addr, void *dst, size_t n) {
+    if (!xram_ok(addr, n)) return false;
+    memcpy(dst, xram + addr, n);
+    return true;
+}
+const char *plat_xram_info(void) { return plat_xram_size() ? "emulated" : "disabled"; }
+bool plat_xram_write(uint32_t addr, const void *src, size_t n) {
+    if (!xram_ok(addr, n)) return false;
+    memcpy(xram + addr, src, n);
+    return true;
+}
 const char *plat_name(void) { return "Linux (PicoJVM host)"; }
 void plat_reset(void) { exit(0); }

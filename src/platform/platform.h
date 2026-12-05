@@ -131,6 +131,12 @@ int64_t plat_fs_total_space(void);
 /* ---- memory ---- */
 void   plat_memory_regions(void **heap, size_t *heap_size, void **meta, size_t *meta_size);
 size_t plat_psram_size(void);
+/* the PicoCalc mainboard's PSRAM: not memory-mapped, copied in and out
+ * (picocalc.PSRAM); size 0 if not found */
+size_t plat_xram_size(void);
+bool   plat_xram_read(uint32_t addr, void *dst, size_t n);
+bool   plat_xram_write(uint32_t addr, const void *src, size_t n);
+const char *plat_xram_info(void);   /* how the chip was probed */
 const char *plat_name(void);
 void   plat_reset(void);   /* reboot */
 

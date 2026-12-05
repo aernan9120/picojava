@@ -324,6 +324,7 @@ static void core1_main(void) {
     outf("PicoJVM %s - Java for the PicoCalc\n", PJVM_VERSION);
     step(3, "psram line");
     if (g_psram_size) outf("PSRAM: %u KB (Java heap)\n", (unsigned)(g_psram_size / 1024));
+    if (plat_xram_size()) outf("PicoCalc PSRAM: %u KB (picocalc.PSRAM)\n", (unsigned)(plat_xram_size() / 1024));
     else { void *hb; size_t hs; void *mb; size_t ms; plat_memory_regions(&hb, &hs, &mb, &ms);
            outf("Java heap: %u KB (internal SRAM)\n", (unsigned)(hs / 1024)); }
     step(4, "sd mount");
@@ -481,6 +482,7 @@ int main(void) {
     audio_init();
 #ifndef PJVM_NO_PSRAM
     g_psram_size = psram_init(PSRAM_CS_PIN);
+    xram_init();
 #endif
     term_render(true);
 

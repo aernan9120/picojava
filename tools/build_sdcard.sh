@@ -12,7 +12,7 @@ mkdir -p "$OUT/java"
 # programs are compiled against the PicoCalc runtime (not the desktop JDK)
 JC="javac -nowarn -Xlint:-options -source 8 -target 8 -encoding UTF-8 -bootclasspath $RT"
 
-for d in hello graphics keys files; do
+for d in hello graphics keys files psram; do
     mkdir -p "$OUT/java/$d"
     $JC -d "$OUT/java/$d" examples/$d/*.java
     cp examples/$d/*.java "$OUT/java/$d/"     # sources: open them in the IDE

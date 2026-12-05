@@ -136,6 +136,7 @@ Make a jar: `jar cfe MyApp.jar MyApp -C out .`
   * `Sound`: tones and 8-bit PCM on the speakers
   * `GPIO`: spare header pins and ADC
   * `Sys`: battery, PSRAM size, uptime, reboot
+  * `PSRAM`: the PicoCalc's 8 MB PSRAM chip as bulk storage (see below)
 
 **Not supported:** reflection of methods and fields (`getMethod`, `Field`), custom
 ClassLoaders, serialization, AWT/Swing, networking (Wi-Fi is not used), JNI,
@@ -163,12 +164,33 @@ cmake .. -DPICO_SDK_PATH=~/pico-sdk -DPICO_BOARD=pico -DPICO_PLATFORM=rp2040 && 
 | Keyboard / battery / backlight (STM32, I2C1 @ 0x1F) | SDA 6, SCL 7 |
 | SD card (SPI0) | MISO 16, CS 17, SCK 18, MOSI 19 |
 | Audio PWM | 40 (L), 41 (R) on the Waveshare board (its header pins 31/32; 26/27 on a Pico) |
-| PSRAM chip select (Waveshare board) | 47 |
+| PSRAM on the Waveshare board itself (not fitted on most) | QMI chip select 47 |
+| PicoCalc mainboard PSRAM (PIO SPI) | CS 20, SCK 21, SIO0-3 on 2-5 |
 
 The VM and launcher run on core 1 with a 48 KB stack. Core 0 polls the
 keyboard and USB and redraws the text console at up to 30 fps. The Java heap
-uses the PSRAM (8 MB). Without PSRAM it falls back to ~150 KB of SRAM. The
-built-in class library (~850 KB) runs directly from flash.
+is the RP2350's own SRAM (about 370 KB), unless PSRAM is fitted on the
+Waveshare board's flash bus (chip select GPIO47), in which case the heap
+moves there (8 MB). The built-in class library (~850 KB) runs directly from
+flash.
+
+The PicoCalc mainboard's own 8 MB PSRAM is on ordinary GPIO pins, so it can't
+hold the heap. Programs use it through `picocalc.PSRAM` instead: copy data in
+and out by byte address, at about 3 MB/s writing and 2 MB/s reading.
+
+```java
+import picocalc.PSRAM;
+
+int[] row = new int[320];
+PSRAM.write(0, row);          // store at byte address 0
+PSRAM.read(0, row);           // and read it back
+PSRAM.writeInt(1000, 42);     // single values: readInt/writeInt, readByte/writeByte
+PSRAM.size();                 // 8388608, or 0 if no PSRAM was found
+```
+
+`read`/`write` take `byte[]`, `short[]` and `int[]` (stored as little-endian
+bytes), with optional offset and length in elements. `fill(addr, len, value)`
+clears a range. The example `/java/psram/PsramTest.java` checks the chip.
 
 If keys get dropped or garbled, raise `KBD_READ_DELAY_US` in
 `src/platform/pico/keyboard.c` (the reference driver uses 16000).
