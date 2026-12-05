@@ -105,7 +105,7 @@ pico_enable_stdio_uart(picojvm 0)
 
 pico_set_program_name(picojvm "PicoJVM")
 pico_set_program_description(picojvm "Java Virtual Machine for the PicoCalc")
-pico_set_program_version(picojvm "0.9.6")
+pico_set_program_version(picojvm "0.9.7")
 
 pico_add_extra_outputs(picojvm)
 
