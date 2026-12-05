@@ -27,8 +27,15 @@
 #define SD_PIN_SCK    18
 #define SD_PIN_MOSI   19
 
+/* PicoCalc audio = Pico header pins 31/32: GP26/GP27 on a Pico or Pico 2,
+ * GPIO40/41 on the Waveshare RP2350B-Plus-W (set from CMakeLists.txt) */
+#ifdef PJVM_AUDIO_PIN_L
+#define AUDIO_PIN_L   PJVM_AUDIO_PIN_L
+#define AUDIO_PIN_R   PJVM_AUDIO_PIN_R
+#else
 #define AUDIO_PIN_L   26
 #define AUDIO_PIN_R   27
+#endif
 
 #define PSRAM_CS_PIN  47
 

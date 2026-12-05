@@ -152,7 +152,12 @@ NATIVE(Sound_play8) {
 
 static bool pin_ok(Thread *t, int pin) {
     /* pins used by the PicoCalc / board are protected */
+#ifdef PJVM_AUDIO_PIN_L
+    static const int reserved[] = {6, 7, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, PJVM_AUDIO_PIN_L, PJVM_AUDIO_PIN_R,
+                                   36, 37, 38, 39, 47};
+#else
     static const int reserved[] = {6, 7, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 26, 27, 36, 37, 38, 39, 47};
+#endif
     for (unsigned i = 0; i < sizeof reserved / sizeof reserved[0]; i++)
         if (reserved[i] == pin) { throw_new(t, "java/lang/IllegalArgumentException", "pin is reserved by the PicoCalc"); return false; }
     if (pin < 0 || pin > 47) { throw_new(t, "java/lang/IllegalArgumentException", "bad pin"); return false; }
@@ -178,8 +183,8 @@ const NativeEntry natives_picocalc[] = {
     {"picocalc/Display", "height", NULL, Display_height},
     {"picocalc/Display", "fillRect", NULL, Display_fillRect},
     {"picocalc/Display", "drawPixel", NULL, Display_drawPixel},
-    {"picocalc/Display", "blit", NULL, Display_blit},
-    {"picocalc/Display", "drawText", NULL, Display_drawText},
+    {"picocalc/Display", "blit", "(IIII[SII)V", Display_blit},
+    {"picocalc/Display", "drawText", "(IILjava/lang/String;III)V", Display_drawText},
     {"picocalc/Display", "fontWidth", NULL, Display_fontWidth},
     {"picocalc/Display", "fontHeight", NULL, Display_fontHeight},
     {"picocalc/Display", "backlight", NULL, Display_backlight},
@@ -193,7 +198,7 @@ const NativeEntry natives_picocalc[] = {
     {"picocalc/Keyboard", "available", NULL, Kbd_available},
     {"picocalc/Keyboard", "isDown", NULL, Kbd_isDown},
     {"picocalc/Keyboard", "read", NULL, Kbd_read},
-    {"picocalc/Sound", "tone", NULL, Sound_tone},
+    {"picocalc/Sound", "tone", "(III)V", Sound_tone},
     {"picocalc/Sound", "play8", NULL, Sound_play8},
     {"picocalc/GPIO", "mode", NULL, GPIO_mode},
     {"picocalc/GPIO", "write", NULL, GPIO_write},

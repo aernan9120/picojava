@@ -81,6 +81,11 @@ target_compile_definitions(picojvm PRIVATE ${PJVM_EXTRA_DEFS}
     PICO_USE_MALLOC_MUTEX=1
     PICO_MALLOC_PANIC=0
 )
+# the Waveshare RP2350B-Plus-W wires the Pico header pins 31/32 (GP26/GP27 on a
+# Pico, the PicoCalc's audio lines) to GPIO40/41
+if (PICO_BOARD STREQUAL "waveshare_rp2350b_plus_w")
+    target_compile_definitions(picojvm PRIVATE PJVM_AUDIO_PIN_L=40 PJVM_AUDIO_PIN_R=41)
+endif()
 target_compile_options(picojvm PRIVATE -O2 -Wall -Wno-unused-parameter -Wno-unused-function)
 
 target_link_libraries(picojvm
@@ -105,7 +110,7 @@ pico_enable_stdio_uart(picojvm 0)
 
 pico_set_program_name(picojvm "PicoJVM")
 pico_set_program_description(picojvm "Java Virtual Machine for the PicoCalc")
-pico_set_program_version(picojvm "0.9.6")
+pico_set_program_version(picojvm "0.9.7")
 
 pico_add_extra_outputs(picojvm)
 

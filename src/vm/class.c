@@ -573,11 +573,15 @@ bool class_link(Thread *t, Class *c) {
             m->access |= ACC_ABSTRACT;
         }
     }
-    /* intrinsics may also replace Java methods */
+    /* intrinsics may also replace Java methods, but never a Java overload
+     * of a native method (the native entry is meant for the native one) */
     for (int i = 0; i < c->n_methods; i++) {
         Method *m = &c->methods[i];
         if (!(m->access & ACC_NATIVE) && !m->native) {
             NativeFn fn = native_lookup(c, m);
+            for (int j = 0; fn && j < c->n_methods; j++)
+                if ((c->methods[j].access & ACC_NATIVE) && c->methods[j].name == m->name && c->methods[j].native == fn)
+                    fn = NULL;
             if (fn) m->native = fn;
         }
     }
