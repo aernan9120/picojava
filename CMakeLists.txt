@@ -81,6 +81,11 @@ target_compile_definitions(picojvm PRIVATE ${PJVM_EXTRA_DEFS}
     PICO_USE_MALLOC_MUTEX=1
     PICO_MALLOC_PANIC=0
 )
+# the Waveshare RP2350B-Plus-W wires the Pico header pins 31/32 (GP26/GP27 on a
+# Pico, the PicoCalc's audio lines) to GPIO40/41
+if (PICO_BOARD STREQUAL "waveshare_rp2350b_plus_w")
+    target_compile_definitions(picojvm PRIVATE PJVM_AUDIO_PIN_L=40 PJVM_AUDIO_PIN_R=41)
+endif()
 target_compile_options(picojvm PRIVATE -O2 -Wall -Wno-unused-parameter -Wno-unused-function)
 
 target_link_libraries(picojvm

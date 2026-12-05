@@ -152,7 +152,12 @@ NATIVE(Sound_play8) {
 
 static bool pin_ok(Thread *t, int pin) {
     /* pins used by the PicoCalc / board are protected */
+#ifdef PJVM_AUDIO_PIN_L
+    static const int reserved[] = {6, 7, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, PJVM_AUDIO_PIN_L, PJVM_AUDIO_PIN_R,
+                                   36, 37, 38, 39, 47};
+#else
     static const int reserved[] = {6, 7, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 26, 27, 36, 37, 38, 39, 47};
+#endif
     for (unsigned i = 0; i < sizeof reserved / sizeof reserved[0]; i++)
         if (reserved[i] == pin) { throw_new(t, "java/lang/IllegalArgumentException", "pin is reserved by the PicoCalc"); return false; }
     if (pin < 0 || pin > 47) { throw_new(t, "java/lang/IllegalArgumentException", "bad pin"); return false; }

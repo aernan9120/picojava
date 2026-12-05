@@ -162,7 +162,7 @@ cmake .. -DPICO_SDK_PATH=~/pico-sdk -DPICO_BOARD=pico -DPICO_PLATFORM=rp2040 && 
 | LCD (ST7365P/ILI9488, 320×320, SPI1) | SCK 10, MOSI 11, MISO 12, CS 13, DC 14, RST 15 |
 | Keyboard / battery / backlight (STM32, I2C1 @ 0x1F) | SDA 6, SCL 7 |
 | SD card (SPI0) | MISO 16, CS 17, SCK 18, MOSI 19 |
-| Audio PWM | 26 (L), 27 (R) |
+| Audio PWM | 40 (L), 41 (R) on the Waveshare board (its header pins 31/32; 26/27 on a Pico) |
 | PSRAM chip select (Waveshare board) | 47 |
 
 The VM and launcher run on core 1 with a 48 KB stack. Core 0 polls the
