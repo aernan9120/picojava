@@ -157,10 +157,13 @@ void lcd_init(void) {
     cmd(0x38);                      /* idle mode off */
     CMD(0x33, 0x00, 0x00, 0x01, 0xE0, 0x00, 0x00);  /* scroll area: TFA 0, VSA 480, BFA 0 */
     CMD(0x37, 0x00, 0x00);          /* vertical scroll start = 0 */
-    cmd(0x29);                      /* display on */
-    sleep_ms(120);
 
+    /* clear the whole frame memory (320x480) while the display is still off,
+     * so power-on garbage in it is never shown */
     lcd_lock();
-    lcd_fill_raw(0, 0, W, H, 0x0000);
+    lcd_fill_raw(0, 0, W, 480, 0x0000);
     lcd_unlock();
+
+    cmd(0x29);                      /* display on */
+    sleep_ms(20);
 }
