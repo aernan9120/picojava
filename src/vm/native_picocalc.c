@@ -148,6 +148,24 @@ NATIVE(Sound_play8) {
     return NAT_OK;
 }
 
+/* ---------------- PSRAM (PicoCalc mainboard chip, copied in and out) ---------------- */
+
+NATIVE(PSRAM_size) { UNUSED_NATIVE_ARGS; ret->i = (jint)plat_xram_size(); return NAT_OK; }
+NATIVE(PSRAM_info) { UNUSED_NATIVE_ARGS; ret->ref = str_new_c(t, plat_xram_info()); return ret->ref ? NAT_OK : NAT_EXC; }
+
+NATIVE(PSRAM_copy) {
+    UNUSED_NATIVE_ARGS;
+    jint addr = args[0].i, off = args[2].i, len = args[3].i;
+    Object *a = args[1].ref;
+    bool write = args[4].i != 0;
+    if (!a) { throw_npe(t); return NAT_EXC; }
+    if (len <= 0) return NAT_OK;
+    uint8_t *p = (uint8_t *)ARRAY_DATA(a) + off;   /* bounds checked by PSRAM.java */
+    bool ok = write ? plat_xram_write((uint32_t)addr, p, (size_t)len) : plat_xram_read((uint32_t)addr, p, (size_t)len);
+    if (!ok) { throw_new(t, "java/lang/IndexOutOfBoundsException", "PSRAM address"); return NAT_EXC; }
+    return NAT_OK;
+}
+
 /* ---------------- GPIO ---------------- */
 
 static bool pin_ok(Thread *t, int pin) {
@@ -160,6 +178,10 @@ static bool pin_ok(Thread *t, int pin) {
 #endif
     for (unsigned i = 0; i < sizeof reserved / sizeof reserved[0]; i++)
         if (reserved[i] == pin) { throw_new(t, "java/lang/IllegalArgumentException", "pin is reserved by the PicoCalc"); return false; }
+    if (plat_xram_size() && (pin == 2 || pin == 3 || pin == 4 || pin == 5 || pin == 20 || pin == 21)) {
+        throw_new(t, "java/lang/IllegalArgumentException", "pin is used by the PSRAM");
+        return false;
+    }
     if (pin < 0 || pin > 47) { throw_new(t, "java/lang/IllegalArgumentException", "bad pin"); return false; }
     return true;
 }
@@ -200,6 +222,9 @@ const NativeEntry natives_picocalc[] = {
     {"picocalc/Keyboard", "read", NULL, Kbd_read},
     {"picocalc/Sound", "tone", "(III)V", Sound_tone},
     {"picocalc/Sound", "play8", NULL, Sound_play8},
+    {"picocalc/PSRAM", "size", "()I", PSRAM_size},
+    {"picocalc/PSRAM", "info", "()Ljava/lang/String;", PSRAM_info},
+    {"picocalc/PSRAM", "copy", "(ILjava/lang/Object;IIZ)V", PSRAM_copy},
     {"picocalc/GPIO", "mode", NULL, GPIO_mode},
     {"picocalc/GPIO", "write", NULL, GPIO_write},
     {"picocalc/GPIO", "read", NULL, GPIO_read},
